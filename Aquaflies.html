@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <title>Aquaflies</title>
+  <style>
+    body {
+      background-color: black;
+
+    }
+
+    canvas {
+
+      display: block;
+      margin: auto;
+      background-color: #1a4e6f;
+      /* 深海っぽい濃い青 */
+    }
+  </style>
+</head>
+
+<body>
+  <audio id = "bgm" src="bgm.wav" loop></audio>
+  <audio id = "aqua" src="水中.mp3" ></audio>
+  <audio id = "attack" src="攻撃.wav"></audio>
+  <audio id = "damage" src="撃破.wav"></audio>
+  <audio id = "myDamage" src="被ダメージ.mp3"></audio>
+  <canvas id="canvas" width="800" height="580"></canvas>
+  <script>
+    //変数---------------------------------------
+    const canvas = document.getElementById('canvas')
+    const ctx = canvas.getContext("2d")
+    const p_keys = {}
+    let depth = 0
+    const scrollSpeedMultiplier = 25; // スクロール速度調整用
+    const hp = 100
+    const interval = 100
+    let nextdepth = 100
+
+    let gameState = "title"
+    let useTime = 0
+
+    //画像----------------------------------------
+    // 読み込む画像の数
+    let totalImages = 21;
+    let loadedCount = 0;
+
+    // 読み込み完了時の処理
+    function onImageLoad() {
+      loadedCount++;
+      if (loadedCount === totalImages) {
+        // 全部読み込んだら描画してみる
+        draw();
+      }
+    }
+
+    // 画像変数
+    const imgBackgroundFront = new Image();
+    imgBackgroundFront.onload = onImageLoad;
+    imgBackgroundFront.src = "背景前方.png";
+
+    const imgBackgroundBack = new Image();
+    imgBackgroundBack.onload = onImageLoad;
+    imgBackgroundBack.src = "背景後方.png";
+
+    const imgBubbleSmall = new Image();
+    imgBubbleSmall.onload = onImageLoad;
+    imgBubbleSmall.src = "泡 小.png";
+
+    const imgBubbleBig = new Image();
+    imgBubbleBig.onload = onImageLoad;
+    imgBubbleBig.src = "泡 大.png";
+
+    const imgBeam = new Image();
+    imgBeam.onload = onImageLoad;
+    imgBeam.src = "ビーム.png"
+
+    const imgAquaflies = new Image();
+    imgAquaflies.onload = onImageLoad;
+    imgAquaflies.src = "光虫.png";
+
+    const imgBackLightYellow = new Image();
+    imgBackLightYellow.onload = onImageLoad;
+    imgBackLightYellow.src = " 後光黄.png";
+
+    const imgBackLightBlue = new Image();
+    imgBackLightBlue.onload = onImageLoad;
+    imgBackLightBlue.src = "後光青.png";
+
+    const imgStation = new Image();
+    imgStation.onload = onImageLoad;
+    imgStation.src = "駅ホーム.png";
+
+    const imgStationLight = new Image();
+    imgStationLight.onload = onImageLoad;
+    imgStationLight.src = "駅ホーム電気.png";
+
+    const imgStationSign = new Image();
+    imgStationSign.onload = onImageLoad;
+    imgStationSign.src = "駅看板.png";
+
+    const imgBusStop = new Image();
+    imgBusStop.onload = onImageLoad;
+    imgBusStop.src = "バス停.png";
+
+    const imgBusStopSign = new Image();
+    imgBusStopSign.onload = onImageLoad;
+    imgBusStopSign.src = "バス停看板.png";
+
+    const imgFish = new Image();
+    imgFish.onload = onImageLoad;
+    imgFish.src = "魚.png";
+
+    const imgCrab = new Image();
+    imgCrab.onload = onImageLoad;
+    imgCrab.src = "蟹.png";
+
+    const imgOrb = new Image();
+    imgOrb.onload = onImageLoad;
+    imgOrb.src = "光球.png";
+
+    const imgOrbGreen = new Image();
+    imgOrbGreen.onload = onImageLoad;
+    imgOrbGreen.src = "光球緑.png";
+
+    const imgJellyFish = new Image();
+    imgJellyFish.onload = onImageLoad;
+    imgJellyFish.src = "クラゲ２.png";
+
+    const imgAmmoniteShell = new Image();
+    imgAmmoniteShell.onload = onImageLoad;
+    imgAmmoniteShell.src = "アンモナイト殻.png";
+
+    const imgAmmoniteHead = new Image();
+    imgAmmoniteHead.onload = onImageLoad;
+    imgAmmoniteHead.src = "アンモナイト頭.png";
+
+    const imgAmmoniteLight = new Image();
+    imgAmmoniteLight.onload = onImageLoad;
+    imgAmmoniteLight.src = "アンモナイト光.png";
+
+    //音声----------------------------------------
+    
+    const bgm = document.getElementById("bgm")
+    function playBGM() {
+      bgm.volume = 0.6; // 音量を調整
+      bgm.currentTime = 0;
+      bgm.play();
+    }
+    function stopBGM(){
+      bgm.pause()
+      bgm.currentTime = 0;
+    }
+    const aqua = document.getElementById("aqua")
+    function playAquaSE(){
+      aqua.volume = 0.3; // 音量を調整
+      bgm.currentTime = 0;
+      aqua.play();
+    }
+    function stopAquaSE(){
+      aqua.pause()
+      bgm.currentTime = 0;
+    }
+    const attack = document.getElementById("attack")
+    function playAttackSE() {
+      const se = attack.cloneNode(); // 元の audio をコピー    
+      se.volume = 0.3; // 音量を調整
+      se.play();
+    }
+    const damage = document.getElementById("damage")
+    function playDamageSE() {
+      const se = damage.cloneNode(); // 元の audio をコピー
+      se.volume = 0.2; // 音量を調整
+      se.play();
+    }
+    const myDamage = document.getElementById("myDamage")
+    function playMyDamageSE(){
+      const se = myDamage.cloneNode(); // 元の audio をコピー
+      se.volume = 0.05; // 音量を調整
+      se.play();
+    }
+
+    //クラス---------------------------------------
+    class Player {
+      constructor(x, y, size, speed) {
+        this.x = x
+        this.y = y
+        this.vx = 0
+        this.vy = 0
+        this.acc = 1.3;    // 加速度
+        this.friction = 0.75; // 摩擦（滑らかさ）
+        this.size = size
+        this.speed = speed
+        this.sinY = 0
+        this.alpha = 0
+        this.cooldown = 0
+        this.cooldownMax = 150
+        this.beam_power = hp / 150
+        this.bubble_change = 0
+        this.bubble_time = 0
+        this.bubble_interval = 0
+      }
+      draw() {
+        ctx.save()
+        const brightnessValue = Math.max(0, (light_gauge.gauge_value / hp) * 0.2 + 0.9);
+        ctx.filter = `brightness(${brightnessValue})`;
+        ctx.globalAlpha = 0.99
+        ctx.drawImage(imgAmmoniteShell, this.x - this.size * 1.5, this.y - this.size * 1.5, this.size * 3, this.size * 3)
+        ctx.drawImage(imgAmmoniteHead, this.x - this.size * 1.5, this.y - this.size * 1.5, this.size * 3, this.size * 3)
+        ctx.globalAlpha = (light_gauge.gauge_value / hp) * 0.4 + 0.7
+        ctx.drawImage(imgAmmoniteLight, this.x - this.size * 2, this.y - this.size * 2, this.size * 4, this.size * 4)
+        ctx.restore()
+        ctx.fill()
+      }
+      move() {
+        this.sinY += 0.075
+        if (p_keys["ArrowUp"]) this.vy -= this.acc;
+        else if (p_keys["ArrowDown"]) this.vy += this.acc;
+        else {
+          this.y += Math.sin(this.sinY) * 0.5
+        }
+        if (p_keys["ArrowLeft"]) this.vx -= this.acc;
+        if (p_keys["ArrowRight"]) {
+          if (this.x < 350) {
+            this.vx += this.acc;
+          }
+          else {
+            depth += 0.1
+          }
+        }
+
+        // 摩擦（滑らかに減速）
+        this.vx *= this.friction;
+        this.vy *= this.friction;
+
+        // 移動
+        this.x += this.vx;
+        this.y += this.vy;
+
+        if (this.y < this.size) {
+          this.y = this.size
+        }
+        if (this.y > canvas.height - this.size - 70) {
+          this.y = canvas.height - this.size - 70
+        }
+        if (this.x < this.size) {
+          this.x = this.size
+        }
+        if (this.x > canvas.width - this.size) {
+          this.x = canvas.width - this.size
+        }
+
+      }
+      beam() {
+        if (p_keys["z"] && light_gauge.gauge_value > 0) {
+          beams.push(new Beam(player.x, player.y + 13))
+          //配列にビームを追加
+
+        }
+      }
+
+      beam_shot() {
+        //クールダウンが0まで減ったらまた実行
+        if (p_keys["z"] && light_gauge.gauge_value > 0 && this.cooldown === 0) {
+          playAttackSE()
+          player.beam()
+          if (light_gauge.gauge_value > 0) {
+            light_gauge.gauge_value -= this.beam_power
+          }
+          if (light_gauge.gauge_value - this.beam_power < 0) {
+            light_gauge.gauge_value = 0
+          }
+          //クールダウンが0まで減ったらまた代入
+          this.cooldown = this.cooldownMax
+        }
+      }
+      //クールダウンを減らしていく
+      timeupdate(deltaTime) {
+        if (this.cooldown > 0) {
+          this.cooldown -= deltaTime
+          if (this.cooldown < 0) {
+            this.cooldown = 0
+          }
+        }
+      }
+      player_bubble(deltaTime) {
+        this.bubble_time += deltaTime
+        if (this.bubble_time > this.bubble_interval) {
+          this.bubble_change = Math.floor(Math.random() * 2)
+          bubbles.push(new Bubble(this.x, this.y, this.bubble_change))
+          this.bubble_time = 0
+          this.bubble_interval = 200 + (Math.random() - 0.5) * 600
+        }
+      }
+    }
+    // x,y,vx,vy,size,speed,gauge
+    const player = new Player(100, canvas.height / 2, 36, 6)
+
+
+
+    //gauge_valueは体力、エネルギー
+    class Light_gauge {
+      constructor(x, y, size, color, length, gauge_value) {
+        this.x = x
+        this.y = 30
+        this.size = size
+        this.color = color
+        this.length = length
+        this.gauge_value = gauge_value
+        this.cx = this.x - this.length / 2
+        this.cy = this.y - this.size / 2
+        this.margin = 10
+      }
+      //ゲージの描画
+      draw() {
+        ctx.fillStyle = "grey"
+        ctx.fillRect(this.cx - this.margin / 2, this.cy - this.margin / 2, this.length + this.margin, this.size + this.margin)
+        ctx.fillStyle = "black"
+        ctx.fillRect(this.cx, this.cy, this.length, this.size)
+        ctx.fillStyle = "rgba(255,250,130,1)"
+        ctx.shadowColor = "rgba(225, 225, 130, 1)"
+        ctx.shadowBlur = 20;
+        ctx.fillRect(this.cx, this.cy, this.gauge_value * 3, this.size)
+        ctx.shadowBlur = 0;
+      }
+      move() {
+      }
+    }
+    const light_gauge = new Light_gauge(620, 40, 15, "yellow", 300, hp)
+
+
+
+    const beams = [] //ビームを格納する配列
+    class Beam {
+      //ビーム初期設定
+      constructor(x, y) {
+        this.x = x
+        this.y = y
+        this.width = 20
+        this.height = 5
+        this.speed = 10
+        this.power = 1
+      }
+      //ビーム描画
+      draw() {
+        ctx.shadowColor = "rgba(225, 225, 150, 1)"
+        ctx.shadowBlur = 20;
+        ctx.drawImage(imgBeam, this.x, this.y - 15, 32, 32)
+        ctx.shadowBlur = 0;
+
+
+      }
+      //ビーム移動
+      move() {
+        this.x += this.speed
+      }
+    }
+
+
+
+    const enemies = [] //敵を格納する配列
+    class Enemy {
+      constructor(x, y, type) {
+        this.x = x
+        this.type = type
+
+        //クラゲ
+        if (this.type === 1) {  //クラゲ
+          this.y = y - 100 + (Math.random() - 0.5) * 400
+          this.size = 25 + Math.random() * 10
+          this.width = this.size * 8
+          this.height = this.size * 8
+          this.minwidth = this.width - 50
+          this.maxheight = this.height + 50
+          this.speed = 1
+          this.color = "red"
+          this.power = hp / 5
+          this.hp = 1
+          this.vx = 0
+          this.vy = 0
+          this.acc = 0.05
+          this.time = 0
+          this.waitTime = 3000
+        }
+        //追尾型
+        if (this.type === 2) {  //追尾型
+          this.y = y + (Math.random() - 0.5) * 400
+          this.size = 30
+          this.color = "blue"
+          this.angle = 0
+
+          this.power = hp / 5
+          this.hp = 6
+          this.sinY = 0
+          this.vx = 0
+          this.vy = 0
+          this.state = "idle"
+          this.tx = this.x + (Math.random() - 0.5) * 500;
+          this.ty = this.y + (Math.random() - 0.5) * 500;
+          this.NextTargetTime = 0
+          this.switchTime = 3000
+          this.offset = Math.random() * Math.PI * 2;
+          this.timer = 0
+          this.cooldown = 0
+        }
+        //魚
+        if (this.type === 3) {
+          this.y = y + (Math.random() - 0.5) * 400
+          this.size = 35 + (Math.random() - 0.5) * 20
+          this.color = "green"
+          this.power = hp / 7
+          this.hp = 1
+          this.vx = Math.random() * 2
+          this.brightness = 0.8 - Math.random() * 0.25
+
+        }
+        //上下運動
+        /*
+        if (this.type === 4) {
+          this.y = y + - 50 + (Math.random() - 0.5) * 300
+          this.size = 25
+          this.width = this.size * 8
+          this.height = this.size * 8
+          this.color = "yellow"
+          this.power = hp / 7
+          this.hp = 2
+          this.sinY = 0
+        }*/
+        //円運動
+        if (this.type === 4) {
+          this.y = y + (Math.random() - 0.5) * 300
+          this.size = 20
+          this.angle = 0
+          this.angleSpeed = 0.02
+          this.color = "lightblue"
+          this.power = hp / 6
+          this.hp = 2
+          this.sinY = 0
+          this.vx = (Math.random() - 0.5) * 3
+          this.vy = (Math.random() - 0.5) * 3
+        }
+        if (this.type === 5){
+          this.y = canvas.height - 100
+          this.size = 40
+          this.power = hp / 5
+          this.hp = 6
+          this.vx = Math.random () * 2
+        }
+      }
+
+      draw() {
+        if (this.type === 3) {
+          ctx.filter = `brightness(${this.brightness})`;
+          ctx.drawImage(imgFish, this.x - this.size * 1.5, this.y - this.size * 1.5, this.size * 3, this.size * 3)
+          ctx.filter = "none";
+        }
+        else if (this.type === 2 || this.type === 4){
+          this.angle += 0.03; // 回転スピード（調整可）
+
+          ctx.save();
+          ctx.translate(this.x, this.y);   // 回転中心を敵の位置に移動
+          ctx.rotate(this.angle);          // 回転
+          ctx.globalAlpha = 0.4;
+
+          ctx.drawImage(imgBackLightBlue, -this.size * 4, -this.size * 4, this.size * 8, this.size * 8);
+
+          ctx.globalAlpha = 0.6;
+          ctx.filter = "brightness(0.9)";
+          if(this.type === 4){
+            ctx.drawImage(imgOrbGreen, -this.size*1.5, -this.size*1.5, this.size * 3, this.size * 3);
+          }
+          else if(this.type === 2){
+            ctx.drawImage(imgOrb, -this.size*1.5, -this.size*1.5, this.size * 3, this.size * 3);
+          }
+          ctx.filter = "none";
+          ctx.restore();
+        }
+
+        else if (this.type === 1){
+          ctx.save()
+          ctx.globalAlpha = 0.3
+          ctx.drawImage(imgBackLightBlue, this.x - this.size * 4, this.y - this.size * 4, this.size * 8 ,this.size * 8)
+          ctx.globalAlpha = 0.7
+          ctx.drawImage(imgJellyFish, this.x - this.width/2, this.y - this.height/2, this.width ,this.height)
+          ctx.restore()
+        }
+        else if(this.type === 5){
+          ctx.save();
+          ctx.globalAlpha = 0.8
+          ctx.drawImage(imgCrab, this.x - this.size * 4, this.y - this.size * 4, this.size * 8,this.size*8)
+          ctx.restore()
+        }
+
+        else {
+          ctx.fillStyle = this.color
+          ctx.beginPath()
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      move(deltaTime, gameTime) {
+        if (this.type === 1) {
+          this.vy += this.acc
+          this.width += 0.4
+          this.height -= 0.4
+          if (this.vy >= 1) {
+            this.vy = 1.2
+          }
+          this.y += this.vy
+          this.time += deltaTime
+
+          if (this.time > this.waitTime || this.y > canvas.height - 120) {
+            this.vy = -4.5 + Math.random() * 1
+            this.width = this.minwidth
+            this.height =  this.maxheight
+            this.time = 0
+            this.waitTime = 3000 + (Math.random() - 0.5) * 4000
+            this.vx = (Math.random() - 0.7) * 1
+          }
+          this.x += this.vx
+
+
+        }
+
+        if (this.type === 2) {
+          if (this.state === "idle") {
+            if (this.y > canvas.height - 120) {
+              this.y = canvas.height - 120
+            }
+            if (this.cooldown > 0) {
+              this.cooldown -= deltaTime
+            }
+            let t = gameTime / 1000;
+            let speedFactor = Math.sin(t * 0.3 + this.offset) * 1;
+            let dx = this.tx - this.x;
+            let dy = this.ty - this.y;
+            let distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance > 1) {
+              // 目標方向の単位ベクトル
+              let nx = dx / distance;
+              let ny = dy / distance;
+              // 少しだけ向きを変える（慣性を残す）
+              this.vx += (nx - this.vx) * 0.02;
+              this.vy += (ny - this.vy) * 0.02;
+            }
+            // 移動
+            this.x += this.vx * speedFactor;
+            this.y += this.vy * speedFactor;
+
+            this.NextTargetTime += deltaTime
+            if (this.NextTargetTime > 3000) {
+              this.tx = this.x + (Math.random() - 0.5) * 500;
+              this.ty = this.y + (Math.random() - 0.5) * 500;
+              this.NextTargetTime = 0
+              this.switchTime = Math.random() * 3000 + 1000
+            }
+          }
+
+          const d = Math.sqrt((player.x - this.x) ** 2 + (player.y - this.y) ** 2)
+
+          if (d < 200 && this.cooldown <= 0 && this.state !== "attack") {
+            this.state = "attack"
+            this.timer = 0
+          }
+          if (this.state === "attack") {
+            this.tx = player.x
+            this.ty = player.y
+            this.timer += deltaTime
+            let dx = this.tx - this.x;
+            let dy = this.ty - this.y;
+            let distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance > 1) {
+              let nx = dx / distance;
+              let ny = dy / distance;
+
+              // 突進時は強めに向きを変える
+              this.vx += (nx - this.vx) * 0.05;
+              this.vy += (ny - this.vy) * 0.05;
+            }
+
+            // 通常より速く動く
+            const attackSpeed = 3.5;
+            this.x += this.vx * attackSpeed;
+            this.y += this.vy * attackSpeed;
+
+            // 一定距離離れたらidleに戻る
+            if (this.timer > 5000) {
+              this.NextTargetTime = 0; // 新しい目標探しへ
+              this.tx = this.x + (Math.random() - 0.5) * 500;
+              this.ty = this.y + (Math.random() - 0.5) * 500;
+              this.timer = 0
+              this.cooldown = 5000
+              this.state = "idle";
+
+            }
+          }
+        }
+
+        if (this.type === 3) {
+          this.vx -= 0.02 + (Math.random() - 0.5) * 0.02
+          if (this.vx <= 0) {
+            this.vx = 1.5
+          }
+          this.x -= this.vx
+        }
+
+        /*
+        if (this.type === 4) {
+          this.sinY += 0.025
+          this.y += Math.sin(this.sinY)
+        }*/
+
+        if (this.type === 4) {
+          this.sinY += 0.02
+          this.y += Math.sin(this.sinY) * this.vy
+          this.x += Math.cos(this.sinY) * this.vx
+        }
+
+        if(this.type === 5){
+          this.vx -= 0.02 + (Math.random() - 0.5) * 0.02
+          if (this.vx <= 0) {
+            this.vx = Math.random()*2
+          }
+          this.x -= this.vx
+        }
+
+        if (p_keys["ArrowRight"]) {
+          if (player.x > 350) {
+            this.x -= scrollSpeedMultiplier / 10
+          }
+        }
+      }
+
+      death() {
+        if (this.hp <= 0) {
+          this.hp = 0
+        }
+      }
+    }
+
+    //光虫の生成
+    aquaflies = []
+    class Aquafly {
+      constructor(x, y) {
+        /*
+        this.location = Math.random()
+
+        if (this.location <= 0.5) {
+          this.x = canvas.width + 10
+          this.y = y + (Math.random() - 0.5) * 400
+        }
+        else if (this.location > 0.5 && this.location <= 0.7) {
+          this.x = -5
+          this.y = y + (Math.random() - 0.5) * 300
+        }
+        else {
+          this.x = Math.random() * canvas.width
+          this.y = -5
+          console.log("上端")
+        }
+      */
+        this.x = canvas.width + 10
+        this.y = y + (Math.random() - 0.5) * 400
+        this.size = 20
+        this.actualSize = 18
+        this.blurSize = 60 + (Math.random() - 0.5) * 40
+        this.power = hp / 30
+        this.vx = 0
+        this.vy = 0
+        this.tx = this.x + (Math.random() - 0.5) * 500;
+        this.ty = this.y + (Math.random() - 0.5) * 500;
+        this.NextTargetTime = 0
+        this.switchTime = 3000
+        this.offset = Math.random() * Math.PI * 2;
+        this.color = "yellow"
+        this.ratio = 1 + (Math.random() - 0.5) * 0.5
+        this.alpha = 1
+      }
+      draw() {
+        ctx.globalAlpha = 0.3 * this.alpha
+        ctx.fillter = "brightness(20)"
+        ctx.drawImage(imgBackLightYellow, this.x - this.blurSize / 2, this.y - this.blurSize / 2, this.blurSize, this.blurSize)
+        this.fillter = "none"
+        ctx.globalAlpha = 0.6 * this.alpha
+        ctx.drawImage(imgAquaflies, this.x - this.actualSize / 2, this.y - this.actualSize / 2, this.actualSize, this.actualSize)
+        ctx.globalAlpha = 1 * this.alpha
+      }
+      move(deltaTime, gameTime) {
+        if (this.y > canvas.height - 80) {
+          this.y = canvas.height - 80
+        }
+        let t = gameTime / 1000;
+        let speedFactor = Math.sin(t * 0.3 + this.offset) * 1.5;
+        let dx = this.tx - this.x;
+        let dy = this.ty - this.y;
+        let distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance > 1) {
+          // 目標方向の単位ベクトル
+          let nx = dx / distance;
+          let ny = dy / distance;
+
+          // 少しだけ向きを変える（慣性を残す）
+          this.vx += (nx - this.vx) * 0.03;
+          this.vy += (ny - this.vy) * 0.03;
+
+        }
+
+        // 移動
+        this.x += this.vx * speedFactor;
+        this.y += this.vy * speedFactor;
+
+        this.NextTargetTime += deltaTime
+        if (this.NextTargetTime > 3000) {
+          this.tx = this.x + (Math.random() - 0.5) * 500;
+          this.ty = this.y + (Math.random() - 0.5) * 500;
+          this.NextTargetTime = 0
+          this.switchTime = Math.random() * 3000 + 1000
+        }
+
+        if (p_keys["ArrowRight"]) {
+          if (player.x > 350) {
+            this.x -= scrollSpeedMultiplier / 10
+          }
+        }
+      }
+    }
+
+    /*const createsign = () => {
+      if (depth > nextdepth) {
+        const sign = new Signboard(nextdepth);
+        signboards.push(sign);
+        nextdepth += interval;
+      }
+    };
+
+    const signboards = []
+    class Signboard {
+      constructor(depth) {
+        this.x = canvas.width
+        this.y = 400
+        this.width = 150
+        this.height = 100
+        this.color = "green"
+        this.content = nextdepth
+      }
+      draw() {
+        ctx.font = "25px 'VT323'";
+        ctx.save()
+        ctx.filter = "brightness(0.9)"
+        ctx.globalAlpha = 0.9
+        ctx.drawImage (imgSignboard, this.x -70, this.y - 100, 150, 150)
+        ctx.fillter = "none"
+        ctx.restore()
+
+        ctx.fillStyle = "white"
+        ctx.textAlign = "left"
+        ctx.fillText(`depth ${this.content}m`, this.x + 3, this.y + 30);
+      }
+      move() {
+        if (p_keys["ArrowRight"]) {
+          if (player.x > 350) {
+            this.x -= scrollSpeedMultiplier / 10
+          }
+        }
+      }
+    }
+*/
+
+
+    // 泡クラス
+    const bubbles = []
+    class Bubble {
+      constructor(x, y, type) {
+        this.x = x
+        this.y = y
+        this.size = 35 + (Math.random() - 0.5) * 20
+        this.speed = 0.5 + Math.random() * 1
+        this.sinSpeed = Math.random() * Math.PI
+        this.sinSpeedPlus = 0.1 + Math.random() * 0.1
+        this.swingWidth = 3
+        this.type = type
+        this.alpha = 1
+        this.fadeSpeed = 0.008
+        this.angle = Math.random() * Math.PI * 2
+      }
+      draw() {
+        ctx.save(); // 現在の描画状態を保存
+        ctx.globalAlpha = this.alpha;
+
+        if (this.type === 0) {
+          ctx.drawImage(imgBubbleSmall, this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+        }
+        if (this.type === 1) {
+          ctx.drawImage(imgBubbleBig, this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+        }
+
+        ctx.restore(); // 描画状態を復元（他の画像には影響しない）
+      }
+      move() {
+        this.y -= this.speed
+        this.x += Math.sin(this.sinSpeed) * this.swingWidth
+        this.sinSpeed += this.sinSpeedPlus
+        this.swingWidth += 0.01 + Math.random() * 0.01
+        this.alpha -= this.fadeSpeed
+        if (this.alpha <= 0)
+          this.alpha = 0
+
+
+        if (p_keys["ArrowRight"]) {
+          if (player.x > 350) {
+            this.x -= scrollSpeedMultiplier / 10
+          }
+        }
+      }
+    }
+
+    //バス停クラス
+    const artifacts = []
+    class Artifact {
+      constructor(type) {
+        this.type = type
+        this.crab = Math.floor(Math.random() * 3)
+
+        if (this.type === "busstop") {
+          this.x = canvas.width
+          this.y = canvas.height - 240
+          this.scrollrate = 11.5
+          this.rlab_location = Math.floor(Math.random() * 3)
+          if (this.rlab_location === 0) {
+            this.location = 28
+          }
+          else {
+            this.location = 67
+          }
+          this.randomx = Math.random() * 100
+          this.light = new StationLight(this.x + 245, this.y - 60, "busstop")
+        }
+
+        if (this.type === "station") {
+          this.x = canvas.width + 250
+          this.y = canvas.height - 270
+          this.scrollrate = 13
+          this.alpha = 0.7
+          this.randomx = Math.random() * 500
+          this.light = new StationLight(this.x + 260, this.y - 60, "station")
+        }
+
+      }
+      draw() {
+        if (this.type === "busstop") {
+          ctx.drawImage(imgBusStop, this.x, this.y - 200, 400, 400)
+          ctx.drawImage(imgBusStopSign, this.x, this.y - 80, 100, 200)
+          if (this.crab === 0) {
+            ctx.drawImage(imgCrab, this.x + 80 + this.randomx, this.y - this.location, 250, 250)
+          }
+        }
+
+
+        if (this.type === "station") {
+          ctx.save();                 // 状態を保存
+          ctx.globalAlpha = this.alpha;
+          ctx.drawImage(imgStationSign, this.x - 250, this.y - 24, 400, 200)
+          ctx.restore();
+          ctx.drawImage(imgStation, this.x, this.y - 175, 550, 420)
+          if (this.crab === 0) {
+            ctx.drawImage(imgCrab, this.x - 150 + this.randomx, this.y - 20, 300, 300)
+          }
+        }
+        this.light.draw()
+      }
+      move() {
+        if (p_keys["ArrowRight"]) {
+          if (player.x > 350)
+            this.x -= scrollSpeedMultiplier / this.scrollrate
+
+          this.light.move()
+          if (this.type === "station") {
+
+          }
+        }
+      }
+    }
+
+    class StationLight {
+      constructor(x, y, type) {
+        this.x = x
+        this.y = y
+        this.type = type
+
+        if (this.type === "busstop") {
+          this.width = 50
+          this.height = 20
+          this.alpha = 0.8
+        }
+        if (this.type === "station") {
+          this.width = 140
+          this.height = 30
+          this.alpha = 1
+        }
+      }
+      draw() {
+        if (this.type === "busstop") {
+          ctx.save();                  // 状態を保存
+          ctx.globalAlpha = this.alpha;
+          ctx.drawImage(imgStationLight, this.x - 145, this.y - 145, 300, 300)
+          ctx.restore();
+        }
+
+        if (this.type === "station") {
+          ctx.save();                  // 状態を保存
+          ctx.globalAlpha = this.alpha;
+          ctx.drawImage(imgStationLight, this.x - 275, this.y - 245, 550, 500)
+          ctx.restore();
+        }
+      }
+      move() {
+        if (p_keys["ArrowRight"]) {
+          if (player.x > 350)
+            if (this.type === "busstop") {
+              this.x -= scrollSpeedMultiplier / 11.5
+            }
+            else if (this.type === "station") {
+              this.x -= scrollSpeedMultiplier / 13
+            }
+        }
+      }
+    }
+
+    class BurstBubble extends Bubble {
+      constructor(x, y, type) {
+        super(x, y, type);
+
+        // ランダム方向に飛び散る速度
+        this.alpha = 0.6
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 2.5;
+
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+
+        this.bubbleRise = 0.5 + Math.random(); // 泡らしい上昇
+        this.fadeSpeed = 0.02;
+      }
+
+      draw (){
+        ctx.save(); // 描画状態を保存
+
+        if(this.type === 0){
+          ctx.globalAlpha = this.alpha; // 自分の透明度を適用
+          ctx.drawImage(imgBubbleSmall, this.x - this.size * 0.5, this.y - this.size * 0.5, this.size * 1, this.size * 1)
+        }
+        if(this.type === 1){
+          ctx.globalAlpha = this.alpha; // 自分の透明度を適用
+          ctx.drawImage(imgBubbleBig, this.x - this.size * 0.5, this.y - this.size * 0.5, this.size * 1, this.size * 1)
+        }
+        if(this.type === 2){
+          ctx.globalAlpha = this.alpha; // 自分の透明度を適用        
+          ctx.drawImage(imgBackLightYellow, this.x - this.size * 0.2, this.y - this.size * 0.2, this.size * 0.4, this.size * 0.4)
+        }
+        if (this.type === 3){
+          ctx.globalAlpha = this.alpha; // 自分の透明度を適用
+          ctx.drawImage(imgBackLightBlue, this.x - this.size * 0.2, this.y - this.size * 0.2, this.size * 0.4, this.size * 0.4)
+        }
+
+        ctx.restore(); // 描画状態を元に戻す
+
+      }
+
+      move() {
+        // 飛び散る動き
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // 泡らしい上昇を加える（画面上方向）
+        this.y -= this.bubbleRise;
+
+        this.alpha -= this.fadeSpeed;
+        if (this.alpha < 0) this.alpha = 0;
+      }
+    }
+
+    function spawnBurstBubbles(x, y, count = 14) {
+      for (let i = 0; i < count; i++) {
+        let rand = Math.random();
+        let type;
+        if (rand < 1/3) type = 0;
+        else if (rand < 2/3) type = 1;
+        else if (rand < 5/6) type = 2;
+        else type = 3;
+        bubbles.push(new BurstBubble(x, y, type));
+      }
+    }
+
+    
+
+    //関数---------------------------------------
+
+
+    const createFade = (duration = 1000) => {
+      let startTime = null;
+
+      return {
+        start(time) {
+          if (startTime === null) startTime = time; // 一度だけ開始時間をセット
+        },
+        getAlpha(gameTime) {
+          if (startTime === null) return 0;
+          let elapsed = gameTime - startTime;
+          return Math.min(elapsed / duration, 1);
+        },
+        isStarted() {
+          return startTime !== null;
+        }
+      };
+    };
+
+    let fadeBG = createFade(1000);
+    let fadeText = createFade(1000);
+    let fadeTextStartedAt = null;
+
+    const handleGameOver = (gameTime) => {
+      if (gameState === "playing") {
+        gameState = "gameover"
+        fadeBG.start(gameTime);
+        fadeTextStartedAt = gameTime + 1000; // 2秒後に文字フェード開始予定
+      }
+    };
+
+    //暗くする
+    const dark = () => {
+      let alpha = 0
+      alpha = 0.55 - (light_gauge.gauge_value / hp) * 0.4;
+      ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function smoothGauge(current, target, speed, deltaTime) {
+      return current + (target - current) * speed * (deltaTime / 16.67);
+    }
+
+    const startspawnInterval = 8
+    const startspawnAquaflyInterval = 10
+    const startspawnArtifactInterval = 400
+    let spawnInterval = startspawnInterval
+    let nextSpawnDepth = Math.random() * spawnInterval
+    let aquaflyInterval = startspawnAquaflyInterval
+    let nextAquaflyDepth = Math.random() * aquaflyInterval
+    let artifactInterval = 400
+    let nextArtifactDepth = 100 + Math.random() * artifactInterval
+
+    const spawnUpdate = (depth) =>{
+      if(depth > 200){
+        spawnInterval = 7
+      }
+      else if(depth > 500){
+        spawnInterval = 6
+      }
+      else if(depth > 1000){
+        spawnInterval = 5
+      }
+      else if(depth > 1300){
+        spawnInterval = 4
+      }
+      else if(depth > 1500){
+        spawnInterval = 3
+      }
+      else if(depth > 1750){
+        spawnInterval = 5
+      }
+
+      if(depth > 500){
+        aquaflyInterval = 12
+      }
+      else if(depth > 1000){
+        aquaflyInterval = 14
+      }
+      else if(depth > 1500){
+        aquaflyInterval = 16
+      }
+      else if (depth > 2000){
+        aquaflyInterval = 20
+      }
+
+
+
+
+
+      if (depth > nextSpawnDepth){
+        console.log (spawnInterval)
+        spawnEnemy(depth)
+          nextSpawnDepth += Math.random () * spawnInterval
+      }
+
+      if (depth > nextAquaflyDepth){
+        spawnAquafly()
+        nextAquaflyDepth += Math.random () * aquaflyInterval
+      }
+
+      if (depth > nextArtifactDepth){
+        spawnArtifacts()
+        nextArtifactDepth +=100 + Math.random () * artifactInterval
+      }
+    }
+
+    const spawnEnemy = (depth) =>{
+      let pool
+      if (depth < 200) {
+        pool = [1,1,1,1,1,1,1,1,1,1,1,1,3,5];
+      } else if (depth < 400) {
+        pool = [1,1,1,1,1,1,1,1,1,3,3,4,5];
+      } else if (depth < 500){
+        pool = [1,1,1,1,1,1,1,1,1,1,2,4,4,5];
+      } else if (depth < 1000){
+        pool = [1,1,1,1,1,1,1,1,1,1,2,4,4,4,4,5]
+      }
+      else if(depth < 1500) {
+        pool = [1,1,1,1,1,1,1,1,1,1,1,1,1,2,4,5];
+      }
+      else {
+        pool = [1,1,1,1,1,1,1,1,2,4,5,1]
+      }
+        const type = pool[Math.floor(Math.random() * pool.length)];
+        enemies.push(new Enemy(canvas.width + 50, 250, type));
+
+    }
+
+    const spawnAquafly = () =>{
+      aquaflies.push(new Aquafly(0, 200))
+    }
+
+    const spawnArtifacts = () =>{
+      const artifactspool = ["busstop", "station"]
+      const type = artifactspool[Math.floor(Math.random() * artifactspool.length)];
+      artifacts.push(new Artifact(type))
+
+    }
+
+    //アップデート---------------------------------------
+    const update = (deltaTime, gameTime) => {
+      switch (gameState) {
+        case "playing":
+          updatePlaying(deltaTime, gameTime)
+          break
+        case "gameover":
+          updateGameover(gameTime)
+          break
+        case "title":
+          updateTitle()
+      }
+    }
+
+    const updatePlaying = (deltaTime, gameTime) => {
+
+
+      spawnUpdate(depth)
+
+      if (light_gauge.gauge_value <= 0) {
+        handleGameOver(gameTime)
+      }
+
+      player.move() //プレイヤーの移動
+      player.beam_shot()
+      player.timeupdate(deltaTime)
+      player.player_bubble(deltaTime)
+
+      //ゲージの動き
+      light_gauge.move()
+
+      //ビームの動き
+      for (let i = beams.length - 1; i >= 0; i--) {
+        beams[i].move() //配列のすべての要素に対してビーム移動を実行
+        if (beams[i].x > canvas.width) {
+          beams.splice(i, 1); //削除があるので後ろから
+        }
+      }
+
+      //敵の動き
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        enemies[i].move(deltaTime, gameTime) //配列からそれぞれenemyとして取り出し、実行
+        if (enemies[i].x < -enemies[i].size) {
+          enemies.splice(i, 1)
+        }
+      }
+
+      //光虫の動き
+      for (let i = aquaflies.length - 1; i >= 0; i--) {
+        aquaflies[i].move(deltaTime, gameTime)
+        if (aquaflies[i].x < -aquaflies[i].size - 50) {
+          aquaflies.splice(i, 1)
+        }
+      }
+      /*
+      //看板の動き
+      for (const signboard of signboards) {
+        signboard.move()
+      }
+      createsign()
+      */
+
+      //泡の動き
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        bubbles[i].move()
+        if (bubbles[i].alpha <= 0) {
+          bubbles.splice(i, 1)
+        }
+      }
+
+
+      //バス停の動き
+      for (let i = artifacts.length - 1; i >= 0; i--) {
+        artifacts[i].move()
+        if (artifacts[i].x < -500) {
+          artifacts.splice(i, 1)
+        }
+      }
+
+      //当たり判定---------------------------------------
+      //ビームと敵の当たり判定
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        for (let j = beams.length - 1; j >= 0; j--) {
+          if (rectCircleCollision(beams[j], enemies[i])) {
+            enemies[i].hp -= beams[j].power
+            beams.splice(j, 1)
+            if (enemies[i].hp <= 0) {
+              playDamageSE()
+              spawnBurstBubbles(enemies[i].x, enemies[i].y)
+              enemies.splice(i, 1)
+              break
+            }
+          }
+        }
+      }
+      //プレイヤーと敵の当たり判定
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (checkCollision_circle(player, enemies[i])) {
+          playMyDamageSE()
+          if (light_gauge.gauge_value - enemies[i].power >= 0) {
+            light_gauge.gauge_value -= enemies[i].power
+          }
+          else {
+            light_gauge.gauge_value = 0
+          }
+          enemies.splice(i, 1)
+          break
+        }
+      }
+      //プレイヤーと光虫の当たり判定
+      for (let i = aquaflies.length - 1; i >= 0; i--) {
+        if (checkCollision_circle(player, aquaflies[i])) {
+          if (light_gauge.gauge_value + aquaflies[i].power <= hp) {
+            light_gauge.gauge_value += aquaflies[i].power
+          }
+          else {
+            light_gauge.gauge_value = hp
+          }
+          aquaflies.splice(i, 1)
+          break
+        }
+      }
+      //プレイヤーと駅の光の当たり判定
+      for (let i = artifacts.length - 1; i >= 0; i--) {
+        if (rectCircleCollision(artifacts[i].light, player)) {
+          if (artifacts[i].light.alpha > 0.02) {
+            if (light_gauge.gauge_value + 0.1 <= hp) {
+              light_gauge.gauge_value += 0.6
+            }
+            else {
+              light_gauge.gauge_value = hp
+            }
+            artifacts[i].light.alpha -= 0.02
+          }
+          else {
+            artifacts[i].light.alpha = 0
+          }
+        }
+      }
+    }
+
+
+    const updateGameover = (gameTime) => {
+      stopBGM()
+    }
+
+    const updateTitle = () => {
+
+    }
+
+    //描画---------------------------------------  
+
+    const draw = (deltaTime, gameTime) => {
+      switch (gameState) {
+        case "playing":
+          drawPlaying(deltaTime, gameTime)
+          break
+        case "gameover":
+          drawGameover(gameTime)
+          break
+        case "title":
+          drawTitle()
+          break
+      }
+    }
+
+
+    const drawPlaying = (deltaTime, gameTime) => {
+      //クリア
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+      //背景
+      ctx.fillStyle = "#1a4e6f"
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+      //背景の描画
+      drawScrollingLayer(imgBackgroundBack, scrollSpeedMultiplier / 2);
+
+      //バス停の描画
+      for (const artifact of artifacts) {
+        artifact.draw()
+      }
+
+      //背景の描画
+      drawScrollingLayer(imgBackgroundFront, scrollSpeedMultiplier);
+
+      /*
+      //看板の描画
+      for (const signboard of signboards) {
+        signboard.draw()
+      }
+      */
+
+      //ビームの描画
+      for (const beam of beams) {
+        beam.draw()
+      }
+      
+      //泡の描画
+      for (const bubble of bubbles) {
+        bubble.draw()
+      }
+
+      for (let e of enemies){
+        if (e.type === 5) e.draw();
+      }
+
+      // 魚（type 3）を描画
+      for (let e of enemies) {
+        if (e.type === 3) e.draw();
+      }
+
+      // クラゲ（type 1）を描画
+      for (let e of enemies) {
+        if (e.type === 1) e.draw();
+      }
+
+      // 他の敵
+      for (let e of enemies) {
+        if (e.type !== 1 && e.type !== 3) e.draw();
+      }
+
+      //光虫の描画
+      for (const aquafly of aquaflies) {
+        aquafly.draw(deltaTime)
+      }
+
+      //プレイヤーの描画
+      player.draw()
+
+      //ゲージの描画
+      light_gauge.draw()
+
+
+      //暗闇
+      dark()
+
+      //デバッグ用---------------------------------------
+      ctx.textAlign = "left"
+      ctx.font = "30px 'VT323'";
+      ctx.fillStyle = "lightyellow"
+      ctx.fillText("depth : " + Math.round(depth * 100) / 100 + "m", 20, 40);
+      blur()
+
+    }
+
+    const drawGameover = (gameTime) => {
+      // 背景フェード
+      const alphaBG = fadeBG.getAlpha(gameTime);
+      ctx.fillStyle = `rgba(0,0,0,${alphaBG})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 文字フェード（2秒後から開始）
+      if (fadeTextStartedAt !== null && gameTime >= fadeTextStartedAt) {
+        // start()は1回だけ呼ぶ
+        if (!fadeText.isStarted()) {
+          fadeText.start(fadeTextStartedAt);
+        }
+        const alphaText = fadeText.getAlpha(gameTime);
+        ctx.fillStyle = `rgba(255, 255, 224,${alphaText})`;
+        ctx.font = "100px 'VT323'";
+        ctx.textAlign = "center";
+        ctx.fillText("GAMEOVER", canvas.width / 2, canvas.height / 2 - 50);
+        ctx.font = "50px 'VT323'";
+        ctx.fillText(`Depth : ${(Math.floor(depth * 100) / 100)}m`, canvas.width / 2, canvas.height / 2 + 50);
+        ctx.font = "30px 'VT323'";
+        ctx.fillText('press "Z" to restart', canvas.width / 2, canvas.height / 2 + 150);
+        ctx.fillText('press "R" to title', canvas.width / 2, canvas.height / 2 + 200);
+      }
+    };
+
+    const drawTitle = () => {
+      ctx.fillStyle = "black"
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillStyle = "lightyellow"
+      ctx.font = "100px 'VT323'";
+      ctx.textAlign = "center";
+      ctx.fillText("Aquaflies", canvas.width / 2, canvas.height / 2 - 50);
+      ctx.font = "40px 'VT323'";
+      ctx.fillText('Press "Z" to start', canvas.width / 2, canvas.height / 2 + 50);
+    }
+
+    //背景の描画---------------------------------------
+
+
+    function drawScrollingLayer(img, speedMultiplier) {
+      const displayHeight = canvas.height;
+      const aspect = img.width / img.height;
+      const displayWidth = displayHeight * aspect;
+
+      const scrollPos = (depth * speedMultiplier) % displayWidth;
+
+      ctx.drawImage(img, -scrollPos, 0, displayWidth, displayHeight);
+      ctx.drawImage(img, displayWidth - scrollPos, 0, displayWidth, displayHeight);
+    }
+
+
+    // 当たり判定---------------------------------------
+    // 円同士の当たり判定
+    const checkCollision_circle = (a, b) => {
+      const dx = a.x - b.x
+      const dy = a.y - b.y
+      const distance = Math.sqrt(dx * dx + dy * dy)
+      return distance < a.size + b.size //ぶつかっているとtrueを返す。
+    }
+
+    // 四角形と円の当たり判定
+    const rectCircleCollision = (rect, circle) => {
+      // rect: {x, y, width, height}  ← この x,y を中心座標として扱う
+
+      // 左上と右下の座標を計算
+      const left = rect.x - rect.width / 2;
+      const right = rect.x + rect.width / 2;
+      const top = rect.y - rect.height / 2;
+      const bottom = rect.y + rect.height / 2;
+
+      // clampで円の中心に一番近い点を取る
+      const closestX = Math.max(left, Math.min(circle.x, right));
+      const closestY = Math.max(top, Math.min(circle.y, bottom));
+
+      // 距離を計算
+      const dx = circle.x - closestX;
+      const dy = circle.y - closestY;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      return distance < circle.size; // 半径以内なら衝突
+    }
+
+
+    let lastTime = 0;
+    let gameTime = 0;
+
+    const loop = (timestamp) => {
+
+      const deltaTime = timestamp - lastTime;
+
+      lastTime = timestamp;
+
+      gameTime += deltaTime;
+      update(deltaTime, gameTime);  // deltaTimeを渡して更新処理
+      draw(deltaTime, gameTime)
+      requestAnimationFrame(loop);
+    }
+
+    //イベント---------------------------------------
+
+    //押しっぱなし
+    document.addEventListener("keydown", (e) => {
+      p_keys[e.key] = true //p_keysにe.keyというキーを追加し、trueを代入
+    })
+    document.addEventListener("keyup", (e) => {
+      p_keys[e.key] = false
+    })
+    //キーダウン
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "c") {
+        enemies.push(new Enemy(canvas.width + 20, 250, 1))
+      }
+      if (e.key === "v") {
+        enemies.push(new Enemy(canvas.width + 30, 250, 2))
+      }
+      if (e.key === "m") {
+        enemies.push(new Enemy(canvas.width + 30, 250, 3))
+      }
+      if (e.key === "a") {
+        enemies.push(new Enemy(canvas.width + 30, 250, 4))
+      }
+      if (e.key === "s") {
+        enemies.push(new Enemy(canvas.width + 30, 250, 5))
+      }
+
+
+      if (e.key === "q") {
+        aquaflies.push(new Aquafly(0, 200))
+      }
+      if (e.key === "b") {
+        artifacts.push(new Artifact("busstop"))
+      }
+      if (e.key === "n") {
+        artifacts.push(new Artifact("station"))
+      }
+      if (e.key === "x"){
+        spawnEnemy(depth)
+      }
+
+      if (e.key === "p"){
+        spawnBurstBubbles(100,100)
+      }
+
+
+      if (e.key === "r"){
+        if(gameState === "gameover"){
+          gameState = "title"
+
+          // タイトルから開始の場合も状態リセット
+          light_gauge.gauge_value = hp;
+          depth = 0;
+          player.x = 100;
+          player.y = canvas.height / 2;
+          enemies.splice(0, enemies.length);
+          aquaflies.splice(0, aquaflies.length);
+          //signboards.splice(0, signboards.length);
+          bubbles.splice(0, bubbles.length);
+          artifacts.splice(0, artifacts.length);
+          beams.splice(0, beams.length)
+
+          fadeBG = createFade(1000);
+          fadeText = createFade(1000);
+          fadeTextStartedAt = null;
+          spawnInterval = startspawnInterval
+          nextSpawnDepth = Math.random() * spawnInterval
+          aquaflyInterval = startspawnAquaflyInterval
+          nextAquaflyDepth = Math.random() * aquaflyInterval
+          artifactInterval = startspawnArtifactInterval
+          nextArtifactDepth = 100 + Math.random() * artifactInterval
+
+        }
+      }
+
+
+      if (e.key === "z") {
+        if (gameState === "gameover") {
+          gameState = "playing";
+            stopAquaSE()
+            if(bgm.paused){
+                playBGM()
+            }
+
+          // ゲームの基本状態リセット
+          light_gauge.gauge_value = hp;
+          depth = 0;
+          player.x = 100;
+          player.y = canvas.height / 2;
+
+          // 配列のクリア
+          enemies.splice(0, enemies.length);
+          aquaflies.splice(0, aquaflies.length);
+          //signboards.splice(0, signboards.length);
+          bubbles.splice(0, bubbles.length);
+          artifacts.splice(0, artifacts.length);
+          beams.splice(0, beams.length);
+
+          // フェードリセット
+          fadeBG = createFade(1000);
+          fadeText = createFade(1000);
+          fadeTextStartedAt = null;
+          spawnInterval = startspawnInterval
+          nextSpawnDepth = Math.random() * spawnInterval
+          aquaflyInterval = startspawnAquaflyInterval
+          nextAquaflyDepth = Math.random() * aquaflyInterval
+          artifactInterval = startspawnArtifactInterval
+          nextArtifactDepth = 100 + Math.random() * artifactInterval
+        }
+
+        if (gameState === "title") {
+          gameState = "playing";
+          stopAquaSE()
+          if(bgm.paused){
+            playBGM()
+          }
+
+          // タイトルから開始の場合も状態リセット
+          light_gauge.gauge_value = hp;
+          depth = 0;
+          player.x = 100;
+          player.y = canvas.height / 2;
+          enemies.splice(0, enemies.length);
+          aquaflies.splice(0, aquaflies.length);
+          //signboards.splice(0, signboards.length);
+          bubbles.splice(0, bubbles.length);
+          artifacts.splice(0, artifacts.length);
+          beams.splice(0, beams.length)
+
+          fadeBG = createFade(1000);
+          fadeText = createFade(1000);
+          fadeTextStartedAt = null;
+          spawnInterval = startspawnInterval
+          nextSpawnDepth = Math.random() * spawnInterval
+          aquaflyInterval = startspawnAquaflyInterval
+          nextAquaflyDepth = Math.random() * aquaflyInterval
+          artifactInterval = startspawnArtifactInterval
+          nextArtifactDepth = 100 + Math.random() * artifactInterval
+        }
+      }
+    })
+    //メイン---------------------------------------
+
+    requestAnimationFrame(loop)
+
+  </script>
+</body>
+
+</html>
